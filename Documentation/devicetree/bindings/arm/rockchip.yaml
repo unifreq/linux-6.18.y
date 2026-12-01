@@ -798,6 +798,11 @@ properties:
           - const: hugsun,x99
           - const: rockchip,rk3399
 
+      - description: X98K TV Box
+        items:
+          - const: x98k,x98k
+          - const: rockchip,rk3528
+
       - description: Indiedroid Nova SBC
         items:
           - const: indiedroid,nova

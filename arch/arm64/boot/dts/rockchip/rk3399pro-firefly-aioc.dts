@@ -87,6 +87,19 @@
 		regulator-max-microvolt = <5000000>;
 	};
 
+	/* Type-C VBUS 5V, controlled by TCPM through the FUSB302 */
+	vbus_typec: regulator-vbus-typec {
+		compatible = "regulator-fixed";
+		enable-active-high;
+		gpio = <&gpio4 RK_PC5 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&host_typec>;
+		regulator-name = "vbus_typec";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		vin-supply = <&vcc5v0_sys>;
+	};
+
 	/* USB2 HOST VBUS 5V */
 	vcc5v0_host: regulator-vcc5v0-host {
 		compatible = "regulator-fixed";
@@ -593,7 +606,7 @@
 		interrupts = <RK_PA2 IRQ_TYPE_LEVEL_LOW>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&fusb0_int>;
-		vbus-supply = <&vcc5v0_sys>;
+		vbus-supply = <&vbus_typec>;
 		status = "okay";
 
 		connector {
@@ -720,6 +733,12 @@
 	usb2 {
 		host_vbus_drv: host-vbus-drv {
 			rockchip,pins = <2 RK_PA2 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	usb3 {
+		host_typec: host-typec {
+			rockchip,pins = <4 RK_PC5 RK_FUNC_GPIO &pcfg_pull_none>;
 		};
 	};
 
@@ -926,13 +945,13 @@
 	status = "okay";
 };
 
-/* USB3 DRD0: OTG mode, role follows TypeC via u2phy0/tcphy0 graph */
+/* USB3 DRD0: Type-C host, with VBUS controlled by TCPM */
 &usbdrd3_0 {
 	status = "okay";
 };
 
 &usbdrd_dwc3_0 {
-	dr_mode = "otg";
+	dr_mode = "host";
 	snps,dis_enblslpm_quirk;
 	snps,dis-u2-freeclk-exists-quirk;
 	snps,dis_u2_susphy_quirk;
