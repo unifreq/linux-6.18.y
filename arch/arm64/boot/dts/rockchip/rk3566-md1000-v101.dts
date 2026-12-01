@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * MD1000 board revision 1.0.1 with an AIC8801 wireless module.
+ */
+
+/dts-v1/;
+
+#include "rk3566-md1000.dts"
+
+/ {
+	model = "MD1000 RK3566 V1.0.1";
+	compatible = "rockchip,rk3566-md1000-v101", "rockchip,rk3566";
+};
+
+&sdmmc1 {
+	/* The AIC8801 SDIO interface is fixed at 3.3V; do not switch to 1.8V. */
+	/delete-property/ sd-uhs-sdr104;
+	no-1-8-v;
+	vqmmc-supply = <&vcc_3v3>;
+};
+
+&rtl8822cs {
+	compatible = "aic,aic8800-sdio";
+};
+
+&uart1 {
+	bluetooth {
+		compatible = "aic,aic8800-bt";
+		/delete-property/ device-wake-gpios;
+		/delete-property/ host-wake-gpios;
+		device-wakeup-gpios = <&gpio2 RK_PC1 GPIO_ACTIVE_HIGH>;
+		host-wakeup-gpios = <&gpio2 RK_PC0 GPIO_ACTIVE_HIGH>;
+	};
+};
