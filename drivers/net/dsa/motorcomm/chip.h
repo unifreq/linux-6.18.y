@@ -506,6 +506,10 @@ static inline u16 yt921x_info_ports_mask(const struct yt921x_info *info)
 struct yt921x_priv {
 	struct dsa_switch ds;
 
+	/* Copy of the matched yt921x_infos[] entry, possibly adjusted
+	 * according to board-specific DT properties (e.g. xmii-ports).
+	 */
+	struct yt921x_info info_local;
 	const struct yt921x_info *info;
 	unsigned int meter_slot_ns;
 	unsigned int port_shape_slot_ns;

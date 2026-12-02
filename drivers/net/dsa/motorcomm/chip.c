@@ -1896,7 +1896,30 @@ yt921x_port_config(struct yt921x_priv *priv, int port, unsigned int mode,
 		pp->serdes = true;
 
 		break;
-	/* add XMII support here */
+	/* XMII */
+	case PHY_INTERFACE_MODE_RGMII:
+	case PHY_INTERFACE_MODE_RGMII_ID:
+	case PHY_INTERFACE_MODE_RGMII_RXID:
+	case PHY_INTERFACE_MODE_RGMII_TXID:
+		if (!(BIT(port) & info->xmii_mask))
+			goto err;
+
+		mask = YT921X_XMII_CTRL_PORTn(port);
+		res = yt921x_reg_set_bits(priv, YT921X_XMII_CTRL, mask);
+		if (res)
+			return res;
+
+		mask = YT921X_SERDES_CTRL_PORTn(port);
+		res = yt921x_reg_clear_bits(priv, YT921X_SERDES_CTRL, mask);
+		if (res)
+			return res;
+
+		/* The order is quite arbitrary - we can't return to a safe
+		 * state on IO errors.
+		 */
+		pp->serdes = false;
+
+		break;
 	default:
 		goto err;
 	}
@@ -2034,10 +2057,14 @@ yt921x_dsa_phylink_get_caps(struct dsa_switch *ds, int port,
 		config->mac_capabilities |= MAC_2500FD;
 	}
 	if (BIT(port) & info->xmii_mask) {
-		/* Not tested. To add support for XMII:
-		 *   - Add proper interface modes below
-		 *   - Handle them in yt921x_port_config()
-		 */
+		__set_bit(PHY_INTERFACE_MODE_RGMII,
+			  config->supported_interfaces);
+		__set_bit(PHY_INTERFACE_MODE_RGMII_ID,
+			  config->supported_interfaces);
+		__set_bit(PHY_INTERFACE_MODE_RGMII_RXID,
+			  config->supported_interfaces);
+		__set_bit(PHY_INTERFACE_MODE_RGMII_TXID,
+			  config->supported_interfaces);
 	}
 	/* no such port: empty supported_interfaces causes phylink to turn it
 	 * down
@@ -2256,6 +2283,42 @@ static void yt921x_dsa_teardown(struct dsa_switch *ds)
 	dsa_devlink_resources_unregister(ds);
 }
 
+/* Some boards route a port that the chip reports as SERDES-capable through
+ * its xMII (RGMII/RMII/MII) pins instead. The "motorcomm,xmii-ports" DT
+ * property lists such ports; move them from serdes_mask to xmii_mask so the
+ * driver programs the xMII block rather than the SERDES block.
+ *
+ * Ports listed here must be within the chip's serdes_mask, otherwise the
+ * property is rejected as a board description error.
+ */
+static int yt921x_apply_dt_port_masks(struct yt921x_priv *priv)
+{
+	struct device *dev = yt921x_priv_to_device(priv);
+	struct yt921x_info *info = &priv->info_local;
+	u32 port;
+
+	if (!of_find_property(dev->of_node, "motorcomm,xmii-ports", NULL))
+		return 0;
+
+	of_property_for_each_u32(dev->of_node, "motorcomm,xmii-ports", port) {
+		if (port >= YT921X_PORT_NUM) {
+			dev_err(dev, "Invalid xmii-ports entry %u\n", port);
+			return -EINVAL;
+		}
+		if (!(info->serdes_mask & BIT(port))) {
+			dev_err(dev,
+				"Port %u is not SERDES-capable, cannot use xMII\n",
+				port);
+			return -EINVAL;
+		}
+
+		info->serdes_mask &= ~BIT(port);
+		info->xmii_mask |= BIT(port);
+	}
+
+	return 0;
+}
+
 static int yt921x_chip_detect(struct yt921x_priv *priv)
 {
 	struct device *dev = yt921x_priv_to_device(priv);
@@ -2318,7 +2381,15 @@ static int yt921x_chip_detect(struct yt921x_priv *priv)
 		 "Motorcomm %s ethernet switch, chipid: 0x%x, chipmode: 0x%x 0x%x\n",
 		 info->name, chipid, mode, extmode);
 
-	priv->info = info;
+	/* Keep a mutable copy so board-specific DT properties can adjust
+	 * the port type masks without touching the shared table.
+	 */
+	priv->info_local = *info;
+	priv->info = &priv->info_local;
+
+	res = yt921x_apply_dt_port_masks(priv);
+	if (res)
+		return res;
 
 	return 0;
 }
