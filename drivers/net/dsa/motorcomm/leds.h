@@ -103,12 +103,18 @@ struct yt921x_led {
 
 void yt921x_leds_remove(struct yt921x_priv *priv);
 int yt921x_leds_setup(struct yt921x_priv *priv);
+int yt921x_leds_apply_shared_net_profile(struct yt921x_priv *priv);
 
 #else
 
 static inline void yt921x_leds_remove(struct yt921x_priv *priv) {}
 
 static inline int yt921x_leds_setup(struct yt921x_priv *priv)
+{
+	return 0;
+}
+
+static inline int yt921x_leds_apply_shared_net_profile(struct yt921x_priv *priv)
 {
 	return 0;
 }

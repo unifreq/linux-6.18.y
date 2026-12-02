@@ -653,3 +653,69 @@ int yt921x_leds_setup(struct yt921x_priv *priv)
 
 	return 0;
 }
+
+/* Some boards tie both RJ45 LEDs of a jack to one electrical net driven by
+ * the port's two parallel LED pins. A pin driving the net low wins over a
+ * released pin, and blink wins over solid, so the two LEDs cannot show
+ * different things. The only workable profile is a joint one: LED1 holds
+ * the net lit on link at any speed and blinks it on RX/TX activity, while
+ * LED0 keeps the net low while the port is trying to link.
+ *
+ * Net effect: both LEDs solid on link, both blink on traffic, both dark
+ * while unlinked. YT921X_RST_HW reverts the LED controller, so this must
+ * run after reset, i.e. after yt921x_leds_setup().
+ */
+#define YT921X_LED_PROFILE_LINK	(YT921X_LEDx_PORT_ACT_10M | \
+				 YT921X_LEDx_PORT_ACT_100M | \
+				 YT921X_LEDx_PORT_ACT_1000M | \
+				 YT921X_LED0_PORT_ACT_LINK_TRY_DIS)
+#define YT921X_LED_PROFILE_ACT	(YT921X_LEDx_PORT_ACT_10M | \
+				 YT921X_LEDx_PORT_ACT_100M | \
+				 YT921X_LEDx_PORT_ACT_1000M | \
+				 YT921X_LEDx_PORT_ACT_RX_BLINK | \
+				 YT921X_LEDx_PORT_ACT_TX_BLINK | \
+				 YT921X_LEDx_PORT_ACT_ACTIVE_BLINK)
+
+int yt921x_leds_apply_shared_net_profile(struct yt921x_priv *priv)
+{
+	struct device *dev = yt921x_priv_to_device(priv);
+	struct dsa_switch *ds = &priv->ds;
+	struct dsa_port *dp;
+	u32 old0, old1;
+	int res;
+
+	if (!of_property_read_bool(dev->of_node,
+				   "motorcomm,bdy-g98-led-profile"))
+		return 0;
+
+	mutex_lock(&priv->reg_lock);
+
+	dsa_switch_for_each_user_port(dp, ds) {
+		int port = dp->index;
+
+		res = yt921x_reg_read(priv, YT921X_LED0_PORTn(port), &old0);
+		if (res)
+			goto out;
+		res = yt921x_reg_read(priv, YT921X_LED1_PORTn(port), &old1);
+		if (res)
+			goto out;
+		res = yt921x_reg_write(priv, YT921X_LED0_PORTn(port),
+				       YT921X_LED_PROFILE_LINK);
+		if (res)
+			goto out;
+		res = yt921x_reg_write(priv, YT921X_LED1_PORTn(port),
+				       YT921X_LED_PROFILE_ACT);
+		if (res)
+			goto out;
+
+		dev_info(dev,
+			 "port %d: LED0 0x%08x -> 0x%08lx, LED1 0x%08x -> 0x%08lx\n",
+			 port, old0, (unsigned long)YT921X_LED_PROFILE_LINK,
+			 old1, (unsigned long)YT921X_LED_PROFILE_ACT);
+	}
+
+	res = 0;
+out:
+	mutex_unlock(&priv->reg_lock);
+	return res;
+}

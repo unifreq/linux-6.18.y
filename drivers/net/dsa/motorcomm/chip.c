@@ -2674,6 +2674,13 @@ static int yt921x_dsa_setup(struct dsa_switch *ds)
 	res = yt921x_leds_setup(priv);
 	if (res)
 		dev_warn(dev, "Failed to setup LEDs: %d\n", res);
+
+	/* Must run after yt921x_leds_setup(): the shared-net profile
+	 * overrides whatever the per-LED setup programmed.
+	 */
+	res = yt921x_leds_apply_shared_net_profile(priv);
+	if (res)
+		dev_warn(dev, "Failed to apply LED profile: %d\n", res);
 #endif
 
 	return 0;
