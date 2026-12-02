@@ -728,6 +728,7 @@
 		reg = <0x1d>;
 		dsa,member = <1 0>;
 		motorcomm,bdy-g98-led-profile;
+		motorcomm,xmii-ports = <9>;
 
 		mdio {
 			#address-cells = <1>;
@@ -794,6 +795,7 @@
 		reg = <0x1d>;
 		dsa,member = <0 0>;
 		motorcomm,bdy-g98-led-profile;
+		motorcomm,xmii-ports = <9>;
 
 		mdio {
 			#address-cells = <1>;
