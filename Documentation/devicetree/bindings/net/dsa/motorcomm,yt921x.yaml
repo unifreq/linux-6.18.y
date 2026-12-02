@@ -34,6 +34,18 @@ properties:
   reset-gpios:
     maxItems: 1
 
+  motorcomm,xmii-ports:
+    $ref: /schemas/types.yaml#/definitions/uint32-array
+    description:
+      Ports that the chip reports as SERDES-capable but that the board routes
+      through the xMII (RGMII/RMII/MII) pins instead. Each listed port is
+      moved from the chip's SERDES port set to its xMII port set, so the
+      driver programs the xMII block rather than the SERDES block.
+      Ports listed here must be within the chip's SERDES port set.
+    items:
+      minimum: 0
+      maximum: 10
+
   mdio:
     $ref: /schemas/net/mdio.yaml#
     unevaluatedProperties: false
