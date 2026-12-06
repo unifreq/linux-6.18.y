@@ -121,6 +121,16 @@ config ARM_KIRKWOOD_CPUFREQ
 	  This adds the CPUFreq driver for Marvell Kirkwood
 	  SoCs.
 
+config ARM_MESON_S4_CPUFREQ
+	tristate "CPU Frequency scaling support for Amlogic S4 SoCs"
+	depends on ARCH_MESON && ARM64
+	depends on REGULATOR
+	select PM_OPP
+	default m
+	help
+	  This adds the CPUFreq driver for the Amlogic S4 family, whose CPU
+	  clock is reconfigured through secure monitor calls.
+
 config ARM_MEDIATEK_CPUFREQ
 	tristate "CPU Frequency scaling support for MediaTek SoCs"
 	depends on ARCH_MEDIATEK || COMPILE_TEST
