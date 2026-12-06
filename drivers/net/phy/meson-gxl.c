@@ -14,6 +14,8 @@
 #include <linux/netdevice.h>
 #include <linux/bitfield.h>
 #include <linux/smscphy.h>
+#include <linux/linkmode.h>
+#include <linux/property.h>
 
 #define TSTCNTL		20
 #define  TSTCNTL_READ		BIT(15)
@@ -199,6 +201,32 @@ read_status_continue:
 	return genphy_read_status(phydev);
 }
 
+
+/* The internal 100M PHY of S4 (S905W2 etc.) advertises only 100baseT-Half by
+ * default, so the link partner negotiates half duplex and packets are lost.
+ * Boards that need it set "amlogic,force-100m-full" on the PHY node; the
+ * other users of this PHY ID keep the unmodified behaviour. */
+static int meson_g12a_phy_config_init(struct phy_device *phydev)
+{
+	int ret;
+
+	ret = smsc_phy_config_init(phydev);
+	if (ret)
+		return ret;
+
+	if (!device_property_read_bool(&phydev->mdio.dev,
+				       "amlogic,force-100m-full"))
+		return 0;
+
+	/* supported must change too, otherwise phylib overrides advertising with it */
+	linkmode_zero(phydev->supported);
+	linkmode_set_bit(ETHTOOL_LINK_MODE_100baseT_Full_BIT, phydev->supported);
+	linkmode_zero(phydev->advertising);
+	linkmode_set_bit(ETHTOOL_LINK_MODE_100baseT_Full_BIT, phydev->advertising);
+
+	return 0;
+}
+
 static struct phy_driver meson_gxl_phy[] = {
 	{
 		PHY_ID_MATCH_EXACT(0x01814400),
@@ -220,7 +248,7 @@ static struct phy_driver meson_gxl_phy[] = {
 		/* PHY_BASIC_FEATURES */
 		.flags		= PHY_IS_INTERNAL,
 		.probe		= smsc_phy_probe,
-		.config_init	= smsc_phy_config_init,
+		.config_init	= meson_g12a_phy_config_init,
 		.soft_reset     = genphy_soft_reset,
 		.read_status	= lan87xx_read_status,
 		.config_intr	= smsc_phy_config_intr,

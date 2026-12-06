@@ -43,7 +43,9 @@
 #define   CLK_TX_PHASE_MASK GENMASK(11, 10)
 #define   CLK_RX_PHASE_MASK GENMASK(13, 12)
 #define   CLK_PHASE_0 0
+#define   CLK_PHASE_90 1
 #define   CLK_PHASE_180 2
+#define   CLK_PHASE_270 3
 #define   CLK_V2_TX_DELAY_MASK GENMASK(19, 16)
 #define   CLK_V2_RX_DELAY_MASK GENMASK(23, 20)
 #define   CLK_V2_ALWAYS_ON BIT(24)
@@ -574,13 +576,42 @@ static int meson_mmc_clk_init(struct meson_host *host)
 	const char *mux_parent_names[MUX_CLK_NUM_PARENTS];
 	const char *clk_parent[1];
 	u32 clk_reg;
+	u32 phases[3] = { CLK_PHASE_180, CLK_PHASE_0, CLK_PHASE_0 };
+	u32 tx_delay = 0;
+
+	/*
+	 * Boards whose SD/MMC slot has a narrow sampling window (long
+	 * traces, reused pads) can shift the controller clock phases
+	 * and/or the TX delay, the same knobs the vendor driver exposes
+	 * through init_core_phase / tx_delay.
+	 *   amlogic,mmc-clock-phases = <core tx rx>;   (0..3 = 0/90/180/270 deg)
+	 *   amlogic,mmc-tx-delay = <n>;
+	 */
+	of_property_read_u32_array(host->dev->of_node, "amlogic,mmc-clock-phases",
+				   phases, ARRAY_SIZE(phases));
+	of_property_read_u32(host->dev->of_node, "amlogic,mmc-tx-delay", &tx_delay);
+
+	for (i = 0; i < ARRAY_SIZE(phases); i++) {
+		if (phases[i] > CLK_PHASE_270) {
+			dev_err(host->dev, "invalid amlogic,mmc-clock-phases value %u (0..3)\n",
+				phases[i]);
+			return -EINVAL;
+		}
+	}
+
+	if (tx_delay > (host->data->tx_delay_mask >> __ffs(host->data->tx_delay_mask))) {
+		dev_err(host->dev, "amlogic,mmc-tx-delay %u out of range\n", tx_delay);
+		return -EINVAL;
+	}
 
 	/* init SD_EMMC_CLOCK to sane defaults w/min clock rate */
 	clk_reg = CLK_ALWAYS_ON(host);
 	clk_reg |= CLK_DIV_MASK;
-	clk_reg |= FIELD_PREP(CLK_CORE_PHASE_MASK, CLK_PHASE_180);
-	clk_reg |= FIELD_PREP(CLK_TX_PHASE_MASK, CLK_PHASE_0);
-	clk_reg |= FIELD_PREP(CLK_RX_PHASE_MASK, CLK_PHASE_0);
+	clk_reg |= FIELD_PREP(CLK_CORE_PHASE_MASK, phases[0]);
+	clk_reg |= FIELD_PREP(CLK_TX_PHASE_MASK, phases[1]);
+	clk_reg |= FIELD_PREP(CLK_RX_PHASE_MASK, phases[2]);
+	/* the mask is in driver data, so build the field by hand */
+	clk_reg |= tx_delay << __ffs(host->data->tx_delay_mask);
 	if (host->sdio_irq)
 		clk_reg |= CLK_IRQ_SDIO_SLEEP(host);
 	writel(clk_reg, host->regs + SD_EMMC_CLOCK);
