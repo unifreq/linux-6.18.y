@@ -21,6 +21,9 @@ properties:
               - amlogic,g12a-cpu-thermal
               - amlogic,g12a-ddr-thermal
           - const: amlogic,g12a-thermal
+      - items:
+          - const: amlogic,s4-thermal
+          - const: amlogic,t7-thermal
       - enum:
           - amlogic,a1-cpu-thermal
           - amlogic,t7-thermal
@@ -80,11 +83,15 @@ allOf:
     else:
       required:
         - amlogic,secure-monitor
+  # The S4 sensor is compatible with T7 but only has the single sensor clock
   - if:
       properties:
         compatible:
           contains:
             const: amlogic,t7-thermal
+          not:
+            contains:
+              const: amlogic,s4-thermal
     then:
       properties:
         clocks:
