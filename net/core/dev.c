@@ -7357,12 +7357,6 @@ static void napi_stop_kthread(struct napi_struct *napi)
 		goto stop;
 	}
 
-	/* Instance is disabled, we can immediately stop the kthread */
-	if (test_bit(NAPI_STATE_DISABLED, &napi->state)) {
-		clear_bit(NAPI_STATE_THREADED, &napi->state);
-		goto stop;
-	}
-
 	/* Wait until the napi STATE_THREADED is unset. */
 	while (true) {
 		val = READ_ONCE(napi->state);
