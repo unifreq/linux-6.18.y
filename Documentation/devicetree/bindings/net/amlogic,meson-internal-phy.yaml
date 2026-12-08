@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/net/amlogic,meson-internal-phy.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Amlogic Meson internal Ethernet PHY
+
+maintainers:
+  - Amlogic S4 board maintainers <linux-amlogic@lists.infradead.org>
+
+description:
+  The 10/100 Ethernet PHY integrated in Amlogic Meson G12A, SM1, S4 and
+  related SoCs. Only the properties specific to this PHY are described here,
+  the common ones come from ethernet-phy.yaml.
+
+select:
+  properties:
+    compatible:
+      contains:
+        const: ethernet-phy-id0180.3301
+  required:
+    - compatible
+
+allOf:
+  - $ref: ethernet-phy.yaml#
+
+properties:
+  compatible:
+    items:
+      - const: ethernet-phy-id0180.3301
+      - const: ethernet-phy-ieee802.3-c22
+
+  amlogic,force-100m-full:
+    type: boolean
+    description:
+      Advertise and support only 100baseT/Full. For boards where the PHY does
+      not link reliably in any other mode; user selection of other speeds or
+      duplex settings is then not possible.
+
+unevaluatedProperties: false
+
+examples:
+  - |
+    #include <dt-bindings/interrupt-controller/arm-gic.h>
+    mdio {
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        ethernet-phy@8 {
+            compatible = "ethernet-phy-id0180.3301",
+                         "ethernet-phy-ieee802.3-c22";
+            reg = <8>;
+            interrupts = <GIC_SPI 75 IRQ_TYPE_LEVEL_HIGH>;
+            max-speed = <100>;
+            amlogic,force-100m-full;
+        };
+    };

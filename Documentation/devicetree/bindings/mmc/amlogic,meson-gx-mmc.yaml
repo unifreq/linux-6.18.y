@@ -82,6 +82,24 @@ properties:
       set when controller's internal DMA engine cannot access the DRAM memory,
       like on the G12A dedicated SDIO controller.
 
+  amlogic,mmc-clock-phases:
+    $ref: /schemas/types.yaml#/definitions/uint32-array
+    description:
+      Controller clock phases for boards whose slot has a narrow sampling
+      window. The cells are core, tx and rx, each 0..3 for 0, 90, 180 and
+      270 degrees. Default is <2 0 0>.
+    items:
+      minimum: 0
+      maximum: 3
+    minItems: 3
+    maxItems: 3
+
+  amlogic,mmc-tx-delay:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description:
+      TX delay in controller clock steps, limited by the width of the TX
+      delay field of the controller. Default is 0.
+
   power-domains:
     maxItems: 1
 

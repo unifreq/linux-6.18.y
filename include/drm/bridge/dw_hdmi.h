@@ -131,6 +131,8 @@ struct dw_hdmi_plat_data {
 	unsigned long input_bus_encoding;
 	bool use_drm_infoframe;
 	bool ycbcr_420_allowed;
+	/* Treat the sink as HDMI with audio when its EDID cannot be read */
+	bool assume_hdmi_audio_without_edid;
 
 	/*
 	 * Private data passed to all the .mode_valid() and .configure_phy()

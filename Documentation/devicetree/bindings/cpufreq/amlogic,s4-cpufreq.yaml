@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/cpufreq/amlogic,s4-cpufreq.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Amlogic S4 CPU frequency scaling
+
+description:
+  The CPU clock of the Amlogic S4 (S905W2) is owned by the secure firmware
+  and is changed through SMC calls, while the CPU rail voltage is the duty
+  cycle of the PWM_J output. This node describes the PWM register used to
+  set the voltage; the operating points come from the operating-points-v2
+  table referenced by the CPU nodes.
+
+maintainers:
+  - Amlogic S4 board maintainers <linux-amlogic@lists.infradead.org>
+
+properties:
+  compatible:
+    const: amlogic,s4-cpufreq
+
+  reg:
+    maxItems: 1
+    description: the PWM_J duty cycle register that sets the CPU voltage
+
+required:
+  - compatible
+  - reg
+
+additionalProperties: false
+
+examples:
+  - |
+    cpufreq@fe060004 {
+        compatible = "amlogic,s4-cpufreq";
+        reg = <0xfe060004 0x4>;
+    };

@@ -55,6 +55,25 @@ description: |
   The ENCI is connected to a single VDAC for Composite Output.
   The ENCI and ENCP are connected to an on-chip HDMI Transceiver.
 
+allOf:
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: amlogic,meson-s4-vpu
+    then:
+      properties:
+        reg:
+          minItems: 5
+        reg-names:
+          minItems: 5
+    else:
+      properties:
+        reg:
+          maxItems: 2
+        reg-names:
+          maxItems: 2
+
 properties:
   compatible:
     oneOf:
@@ -66,14 +85,34 @@ properties:
           - const: amlogic,meson-gx-vpu
       - enum:
           - amlogic,meson-g12a-vpu # G12A (S905X2, S905Y2, S905D2)
+          - amlogic,meson-s4-vpu # S4 (S905W2)
 
   reg:
-    maxItems: 2
+    minItems: 2
+    maxItems: 5
 
   reg-names:
+    minItems: 2
     items:
       - const: vpu
       - const: hhi
+      - const: clkctrl
+      - const: pwrctrl
+      - const: sysctrl
+
+  clocks:
+    items:
+      - description: VPU clock
+      - description: VAPB clock
+
+  clock-names:
+    items:
+      - const: vpu
+      - const: vapb
+
+  assigned-clocks: true
+  assigned-clock-parents: true
+  assigned-clock-rates: true
 
   interrupts:
     maxItems: 1

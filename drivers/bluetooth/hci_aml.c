@@ -89,7 +89,16 @@ struct aml_tci_rsp {
 struct aml_device_data {
 	int iccm_offset;
 	int dccm_offset;
+	unsigned int startup_delay_ms;
+	unsigned int power_on_delay_ms;
 	bool is_coex;
+	/*
+	 * W155S1 quirks. The W1 combo shares power and clock with Wi-Fi, so
+	 * the controller cannot be power cycled through its enable GPIO and
+	 * its bootrom answers TCI commands with opcode 0x0000 and does not
+	 * need UART flow control.
+	 */
+	bool w1_quirks;
 };
 
 struct aml_serdev {
@@ -100,6 +109,7 @@ struct aml_serdev {
 	struct clk *lpo_clk;
 	const struct aml_device_data *aml_dev_data;
 	const char *firmware_name;
+	bool fw_loaded;
 };
 
 struct aml_data {
@@ -113,6 +123,14 @@ static const struct h4_recv_pkt aml_recv_pkts[] = {
 	{ H4_RECV_EVENT, .recv = hci_recv_frame },
 	{ H4_RECV_ISO, .recv = hci_recv_frame },
 };
+
+static bool aml_hdev_w1_quirks(struct hci_dev *hdev)
+{
+	struct hci_uart *hu = hci_get_drvdata(hdev);
+	struct aml_serdev *amldev = serdev_device_get_drvdata(hu->serdev);
+
+	return amldev->aml_dev_data && amldev->aml_dev_data->w1_quirks;
+}
 
 /* The TCI command is a private command, which is for setting baud rate,
  * downloading firmware, initiating RAM.
@@ -151,7 +169,14 @@ static int aml_send_tci_cmd(struct hci_dev *hdev, u16 op_code, u32 op_addr,
 	if (!rsp)
 		goto skb_free;
 
-	if (rsp->opcode != op_code || rsp->status != 0x00) {
+	/* The W155S1 bootrom acknowledges every TCI command with a Command
+	 * Complete carrying opcode 0x0000 instead of echoing the command
+	 * opcode, so tolerate opcode 0x0000 on that chip as long as the
+	 * status is success.
+	 */
+	if ((rsp->opcode != op_code &&
+	     !(rsp->opcode == 0x0000 && aml_hdev_w1_quirks(hdev))) ||
+	    rsp->status != 0x00) {
 		bt_dev_err(hdev, "send TCI cmd (0x%04X), response (0x%04X):(%d)",
 		       op_code, rsp->opcode, rsp->status);
 		err = -EINVAL;
@@ -463,30 +488,31 @@ static int aml_parse_dt(struct aml_serdev *amldev)
 {
 	struct device *pdev = amldev->dev;
 
-	amldev->bt_en_gpio = devm_gpiod_get(pdev, "enable",
-					GPIOD_OUT_LOW);
-	if (IS_ERR(amldev->bt_en_gpio)) {
-		dev_err(pdev, "Failed to acquire enable gpios");
-		return PTR_ERR(amldev->bt_en_gpio);
-	}
+	/* The W155S1 enable line is optional, its power is shared with Wi-Fi */
+	if (amldev->aml_dev_data->w1_quirks)
+		amldev->bt_en_gpio = devm_gpiod_get_optional(pdev, "enable",
+							     GPIOD_OUT_LOW);
+	else
+		amldev->bt_en_gpio = devm_gpiod_get(pdev, "enable",
+						    GPIOD_OUT_LOW);
+	if (IS_ERR(amldev->bt_en_gpio))
+		return dev_err_probe(pdev, PTR_ERR(amldev->bt_en_gpio),
+				     "Failed to acquire enable gpios\n");
 
 	if (device_property_read_string(pdev, "firmware-name",
-					&amldev->firmware_name)) {
-		dev_err(pdev, "Failed to acquire firmware path");
-		return -ENODEV;
-	}
+					&amldev->firmware_name))
+		return dev_err_probe(pdev, -ENODEV,
+				     "Failed to acquire firmware path\n");
 
 	amldev->bt_supply = devm_regulator_get(pdev, "vddio");
-	if (IS_ERR(amldev->bt_supply)) {
-		dev_err(pdev, "Failed to acquire regulator");
-		return PTR_ERR(amldev->bt_supply);
-	}
+	if (IS_ERR(amldev->bt_supply))
+		return dev_err_probe(pdev, PTR_ERR(amldev->bt_supply),
+				     "Failed to acquire regulator\n");
 
 	amldev->lpo_clk = devm_clk_get(pdev, NULL);
-	if (IS_ERR(amldev->lpo_clk)) {
-		dev_err(pdev, "Failed to acquire clock source");
-		return PTR_ERR(amldev->lpo_clk);
-	}
+	if (IS_ERR(amldev->lpo_clk))
+		return dev_err_probe(pdev, PTR_ERR(amldev->lpo_clk),
+				     "Failed to acquire clock source\n");
 
 	return 0;
 }
@@ -509,8 +535,13 @@ static int aml_power_on(struct aml_serdev *amldev)
 
 	gpiod_set_value_cansleep(amldev->bt_en_gpio, 1);
 
-	/* Wait 20ms for bluetooth controller power on */
-	msleep(20);
+	/*
+	 * Wait for the controller to come up before sending it anything.
+	 * 20ms is enough for W155S2/W265S2, but on W155S1 the very first
+	 * command (baud rate update) times out with no reply at all unless
+	 * the chip's own documented startup time is waited.
+	 */
+	msleep(amldev->aml_dev_data->power_on_delay_ms);
 	return 0;
 }
 
@@ -546,14 +577,15 @@ static int aml_open(struct hci_uart *hu)
 	struct aml_data *aml_data;
 	int err;
 
-	err = aml_parse_dt(amldev);
-	if (err)
-		return err;
-
-	if (!hci_uart_has_flow_control(hu)) {
+	if (!amldev->aml_dev_data->w1_quirks &&
+	    !hci_uart_has_flow_control(hu)) {
 		bt_dev_err(hu->hdev, "no flow control");
 		return -EOPNOTSUPP;
 	}
+
+	err = aml_parse_dt(amldev);
+	if (err)
+		return err;
 
 	aml_data = kzalloc(sizeof(*aml_data), GFP_KERNEL);
 	if (!aml_data)
@@ -598,6 +630,24 @@ static int aml_setup(struct hci_uart *hu)
 	/* Setup bdaddr */
 	hdev->set_bdaddr = aml_set_bdaddr;
 
+	/* The W155S1 BT shares power/clock with Wi-Fi and cannot be
+	 * power-cycled through its enable GPIO, so the firmware keeps running
+	 * across HCI down/up. Re-running the bootrom download would send
+	 * bootrom TCI commands to already-running firmware and fail (tx
+	 * timeout), so once the firmware is up we only re-sync the baud rate
+	 * and reset the running controller. Other chips are power cycled on
+	 * close and keep the full download path.
+	 */
+	if (amldev->aml_dev_data->w1_quirks && amldev->fw_loaded) {
+		serdev_device_set_baudrate(hu->serdev,
+					   amldev->serdev_hu.proto->oper_speed);
+		msleep(20);
+		err = aml_send_reset(hdev);
+		if (err)
+			return err;
+		return aml_check_bdaddr(hdev);
+	}
+
 	err = aml_power_on(amldev);
 	if (err)
 		return err;
@@ -618,8 +668,7 @@ static int aml_setup(struct hci_uart *hu)
 	if (err)
 		return err;
 
-	/* Wait 60ms for controller startup */
-	msleep(60);
+	msleep(amldev->aml_dev_data->startup_delay_ms);
 
 	err = aml_dump_fw_version(hdev);
 	if (err)
@@ -633,6 +682,7 @@ static int aml_setup(struct hci_uart *hu)
 	if (err)
 		return err;
 
+	amldev->fw_loaded = true;
 	return 0;
 }
 
@@ -709,14 +759,14 @@ static int aml_serdev_probe(struct serdev_device *serdev)
 
 	amldev->serdev_hu.serdev = serdev;
 	amldev->dev = &serdev->dev;
+	/* aml_open() runs during registration and needs the match data */
+	amldev->aml_dev_data = device_get_match_data(&serdev->dev);
 	serdev_device_set_drvdata(serdev, amldev);
 
 	err = hci_uart_register_device(&amldev->serdev_hu, &aml_hci_proto);
 	if (err)
 		return dev_err_probe(amldev->dev, err,
 			      "Failed to register hci uart device");
-
-	amldev->aml_dev_data = device_get_match_data(&serdev->dev);
 
 	return 0;
 }
@@ -728,15 +778,28 @@ static void aml_serdev_remove(struct serdev_device *serdev)
 	hci_uart_unregister_device(&amldev->serdev_hu);
 }
 
+static const struct aml_device_data data_w155s1 = {
+	.iccm_offset = 256 * 1024,
+	/* what Amlogic's aml_hciattach waits; after 60 ms 0xfc1a times out */
+	.startup_delay_ms = 600,
+	.power_on_delay_ms = 600,
+	.w1_quirks = true,
+};
+
 static const struct aml_device_data data_w155s2 = {
 	.iccm_offset = 256 * 1024,
+	.startup_delay_ms = 60,
+	.power_on_delay_ms = 20,
 };
 
 static const struct aml_device_data data_w265s2 = {
 	.iccm_offset = 384 * 1024,
+	.startup_delay_ms = 60,
+	.power_on_delay_ms = 20,
 };
 
 static const struct of_device_id aml_bluetooth_of_match[] = {
+	{ .compatible = "amlogic,w155s1-bt", .data = &data_w155s1 },
 	{ .compatible = "amlogic,w155s2-bt", .data = &data_w155s2 },
 	{ .compatible = "amlogic,w265s2-bt", .data = &data_w265s2 },
 	{ /* sentinel */ },
