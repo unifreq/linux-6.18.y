@@ -4,7 +4,6 @@ ccflags-y += -Wno-unused-variable
 ccflags-y += -Wno-date-time
 ccflags-y += -I$(src)/include
 ccflags-y += -I$(src)/platform
-ccflags-y += -I$(src)/hal/btc
 ccflags-y += -I$(src)/hal/phydm
 
 ccflags-y += -DCONFIG_RTL8188E

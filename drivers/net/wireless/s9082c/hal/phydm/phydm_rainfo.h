@@ -285,6 +285,8 @@ void phydm_ra_offline(void *dm_void, u8 macid);
 
 void phydm_ra_mask_watchdog(void *dm_void);
 
+void phydm_fw_fix_rate(void *dm_void, u8 en, u8 macid, u8 bw, u8 rate);
+
 #if (DM_ODM_SUPPORT_TYPE == ODM_WIN)
 void odm_refresh_basic_rate_mask(
 	void *dm_void);

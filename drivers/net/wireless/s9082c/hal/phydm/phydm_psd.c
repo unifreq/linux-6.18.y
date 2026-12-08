@@ -98,7 +98,6 @@ u8 phydm_psd(void *dm_void, u32 igi, u16 start_point, u16 stop_point)
 	u8 psd_result_cali_tone[7] = {0};
 	u8 psd_result_cali_val[7] = {0};
 	u8 noise_idx = 0;
-	u8 set_result = 0;
 	u32 igi_tmp = 0x6e;
 
 	if (dm->support_ic_type == ODM_RTL8821) {
@@ -271,7 +270,7 @@ u8 phydm_psd(void *dm_void, u32 igi, u16 start_point, u16 stop_point)
 	ODM_delay_us(10);
 
 	/*@[Revert Reg]*/
-	set_result = phydm_stop_ic_trx(dm, PHYDM_REVERT);
+	phydm_stop_ic_trx(dm, PHYDM_REVERT);
 
 	odm_set_rf_reg(dm, RF_PATH_A, RF_0x18, RFREG_MASK,
 		       dm_psd_table->rf_0x18_bkp);
@@ -418,7 +417,7 @@ void phydm_psd_debug(void *dm_void, char input[][16], u32 *_used,
 
 	if (var1[0] == 0) {
 		for (i = 1; i < 10; i++) {
-			if (input[i + 1])
+			if (input[i + 1][0] != '\0')
 				PHYDM_SSCANF(input[i + 1], DCMD_DECIMAL,
 					     &var1[i]);
 		}
