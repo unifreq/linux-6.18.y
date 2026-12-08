@@ -23,6 +23,7 @@ properties:
       - items:
           - enum:
               - amlogic,sm1-tohdmitx
+              - amlogic,s4-tohdmitx
           - const: amlogic,g12a-tohdmitx
 
   reg:

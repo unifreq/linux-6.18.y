@@ -30,6 +30,12 @@
 #define  CTRL0_SPDIF_SEL_SHIFT		1
 #define  CTRL0_SPDIF_SEL		(0x1 << CTRL0_SPDIF_SEL_SHIFT)
 #define  CTRL0_SPDIF_CLK_SEL		BIT(0)
+/* S4: clock and data enables are separate, mclk has its own enable/div/select */
+#define  CTRL0_S4_DATA_EN_SHIFT		29
+#define  CTRL0_S4_CLK_EN		BIT(28)
+#define  CTRL0_S4_MCLK_DIV		BIT(20)
+#define  CTRL0_S4_MCLK_EN		BIT(19)
+#define  CTRL0_S4_MCLK_SEL		GENMASK(18, 16)
 
 static const char * const g12a_tohdmitx_i2s_mux_texts[] = {
 	"I2S A", "I2S B", "I2S C",
@@ -65,6 +71,13 @@ static int g12a_tohdmitx_i2s_mux_put_enum(struct snd_kcontrol *kcontrol,
 				      FIELD_PREP(CTRL0_I2S_DAT_SEL, mux) |
 				      FIELD_PREP(CTRL0_I2S_LRCLK_SEL, mux) |
 				      FIELD_PREP(CTRL0_I2S_BCLK_SEL, mux));
+
+	if (of_device_is_compatible(component->dev->of_node,
+				    "amlogic,s4-tohdmitx"))
+		snd_soc_component_update_bits(component, e->reg,
+					      CTRL0_S4_MCLK_SEL,
+					      FIELD_PREP(CTRL0_S4_MCLK_SEL,
+							 mux));
 
 	snd_soc_dapm_mux_update_power(dapm, kcontrol, mux, e, NULL);
 
@@ -141,6 +154,21 @@ static const struct snd_soc_dapm_widget g12a_tohdmitx_widgets[] = {
 			    &g12a_tohdmitx_out_enable),
 };
 
+static const struct snd_kcontrol_new s4_tohdmitx_out_enable =
+	SOC_DAPM_SINGLE_AUTODISABLE("Switch", TOHDMITX_CTRL0,
+				    CTRL0_S4_DATA_EN_SHIFT, 1, 0);
+
+static const struct snd_soc_dapm_widget s4_tohdmitx_widgets[] = {
+	SND_SOC_DAPM_MUX("I2S SRC", SND_SOC_NOPM, 0, 0,
+			 &g12a_tohdmitx_i2s_mux),
+	SND_SOC_DAPM_SWITCH("I2S OUT EN", SND_SOC_NOPM, 0, 0,
+			    &s4_tohdmitx_out_enable),
+	SND_SOC_DAPM_MUX("SPDIF SRC", SND_SOC_NOPM, 0, 0,
+			 &g12a_tohdmitx_spdif_mux),
+	SND_SOC_DAPM_SWITCH("SPDIF OUT EN", SND_SOC_NOPM, 0, 0,
+			    &s4_tohdmitx_out_enable),
+};
+
 static const struct snd_soc_dai_ops g12a_tohdmitx_input_ops = {
 	.probe		= meson_codec_glue_input_dai_probe,
 	.remove		= meson_codec_glue_input_dai_remove,
@@ -209,6 +237,14 @@ static int g12a_tohdmi_component_probe(struct snd_soc_component *c)
 		     CTRL0_I2S_BLK_CAP_INV | CTRL0_SPDIF_CLK_CAP_INV);
 }
 
+static int s4_tohdmi_component_probe(struct snd_soc_component *c)
+{
+	/* Static parameters; the clock gates are separate from the data enable */
+	return snd_soc_component_write(c, TOHDMITX_CTRL0,
+		     CTRL0_I2S_BLK_CAP_INV | CTRL0_SPDIF_CLK_CAP_INV |
+		     CTRL0_S4_MCLK_DIV | CTRL0_S4_MCLK_EN | CTRL0_S4_CLK_EN);
+}
+
 static const struct snd_soc_dapm_route g12a_tohdmitx_routes[] = {
 	{ "I2S SRC", "I2S A", "I2S IN A Playback" },
 	{ "I2S SRC", "I2S B", "I2S IN B Playback" },
@@ -230,6 +266,15 @@ static const struct snd_soc_component_driver g12a_tohdmitx_component_drv = {
 	.endianness		= 1,
 };
 
+static const struct snd_soc_component_driver s4_tohdmitx_component_drv = {
+	.probe			= s4_tohdmi_component_probe,
+	.dapm_widgets		= s4_tohdmitx_widgets,
+	.num_dapm_widgets	= ARRAY_SIZE(s4_tohdmitx_widgets),
+	.dapm_routes		= g12a_tohdmitx_routes,
+	.num_dapm_routes	= ARRAY_SIZE(g12a_tohdmitx_routes),
+	.endianness		= 1,
+};
+
 static const struct regmap_config g12a_tohdmitx_regmap_cfg = {
 	.reg_bits	= 32,
 	.val_bits	= 32,
@@ -238,6 +283,7 @@ static const struct regmap_config g12a_tohdmitx_regmap_cfg = {
 
 static const struct of_device_id g12a_tohdmitx_of_match[] = {
 	{ .compatible = "amlogic,g12a-tohdmitx", },
+	{ .compatible = "amlogic,s4-tohdmitx", },
 	{}
 };
 MODULE_DEVICE_TABLE(of, g12a_tohdmitx_of_match);
@@ -265,7 +311,9 @@ static int g12a_tohdmitx_probe(struct platform_device *pdev)
 	}
 
 	return devm_snd_soc_register_component(dev,
-			&g12a_tohdmitx_component_drv, g12a_tohdmitx_dai_drv,
+			of_device_is_compatible(dev->of_node, "amlogic,s4-tohdmitx") ?
+				&s4_tohdmitx_component_drv : &g12a_tohdmitx_component_drv,
+			g12a_tohdmitx_dai_drv,
 			ARRAY_SIZE(g12a_tohdmitx_dai_drv));
 }
 

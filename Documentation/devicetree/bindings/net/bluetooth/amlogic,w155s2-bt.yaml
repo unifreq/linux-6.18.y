@@ -24,6 +24,7 @@ properties:
               - amlogic,w265p1-bt
           - const: amlogic,w155s2-bt
       - enum:
+          - amlogic,w155s1-bt
           - amlogic,w155s2-bt
           - amlogic,w265s2-bt
 
@@ -44,9 +45,20 @@ properties:
 required:
   - compatible
   - clocks
-  - enable-gpios
   - vddio-supply
   - firmware-name
+
+allOf:
+  # The W155S1 shares its power with Wi-Fi, so it has no mandatory enable line
+  - if:
+      not:
+        properties:
+          compatible:
+            contains:
+              const: amlogic,w155s1-bt
+    then:
+      required:
+        - enable-gpios
 
 additionalProperties: false
 

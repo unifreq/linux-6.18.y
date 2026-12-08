@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0
+config AML_W1
+	tristate "Amlogic W1 (W155S1) Wi-Fi/Bluetooth SDIO combo support"
+	depends on ARM64 && MMC && CFG80211 && MAC80211
+	default m if ARCH_MESON
+	help
+	  Out-of-tree vendor driver for the Amlogic W1 family (W150S1/W155S1)
+	  SDIO Wi-Fi + Bluetooth combo modules, imported from the CoreELEC
+	  w1-aml tree (with a 6.18 port) and the aml_bt SDIO transport.
+
+	  Builds three modules: aml_sdio (SDIO transport), vlsicomm (Wi-Fi
+	  fullmac driver) and sdio_bt (Bluetooth SDIO channel).
+	  Firmware and calibration files are expected under /lib/firmware/aml.

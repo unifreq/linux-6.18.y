@@ -40,6 +40,9 @@
 #define  CTRL0_BCLK_SEL_MSB		5
 #define  CTRL0_BCLK_SEL_LSB		4
 #define  CTRL0_MCLK_SEL			GENMASK(2, 0)
+#define  CTRL0_DAT_SEL_S4_LSB		19
+#define  CTRL0_MCLK_EN_S4		BIT(29)
+#define  CTRL0_BCLK_EN_S4		BIT(30)
 
 #define TOACODEC_OUT_CHMAX		2
 
@@ -47,6 +50,7 @@ struct g12a_toacodec {
 	struct regmap_field *field_dat_sel;
 	struct regmap_field *field_lrclk_sel;
 	struct regmap_field *field_bclk_sel;
+	struct regmap_field *field_ch1_sel;
 };
 
 struct g12a_toacodec_match_data {
@@ -54,6 +58,8 @@ struct g12a_toacodec_match_data {
 	struct reg_field field_dat_sel;
 	struct reg_field field_lrclk_sel;
 	struct reg_field field_bclk_sel;
+	struct reg_field field_ch1_sel;
+	bool has_ch1_sel;
 };
 
 static const char * const g12a_toacodec_mux_texts[] = {
@@ -84,6 +90,8 @@ static int g12a_toacodec_mux_put_enum(struct snd_kcontrol *kcontrol,
 	regmap_field_write(priv->field_dat_sel, mux);
 	regmap_field_write(priv->field_lrclk_sel, mux);
 	regmap_field_write(priv->field_bclk_sel, mux);
+	if (priv->field_ch1_sel)
+		regmap_field_write(priv->field_ch1_sel, (mux << 3) | 1);
 
 	/*
 	 * FIXME:
@@ -113,6 +121,10 @@ static SOC_ENUM_SINGLE_DECL(sm1_toacodec_mux_enum, TOACODEC_CTRL0,
 			    CTRL0_DAT_SEL_SM1_LSB,
 			    g12a_toacodec_mux_texts);
 
+static SOC_ENUM_SINGLE_DECL(s4_toacodec_mux_enum, TOACODEC_CTRL0,
+			    CTRL0_DAT_SEL_S4_LSB,
+			    g12a_toacodec_mux_texts);
+
 static const struct snd_kcontrol_new g12a_toacodec_mux =
 	SOC_DAPM_ENUM_EXT("Source", g12a_toacodec_mux_enum,
 			  snd_soc_dapm_get_enum_double,
@@ -120,6 +132,11 @@ static const struct snd_kcontrol_new g12a_toacodec_mux =
 
 static const struct snd_kcontrol_new sm1_toacodec_mux =
 	SOC_DAPM_ENUM_EXT("Source", sm1_toacodec_mux_enum,
+			  snd_soc_dapm_get_enum_double,
+			  g12a_toacodec_mux_put_enum);
+
+static const struct snd_kcontrol_new s4_toacodec_mux =
+	SOC_DAPM_ENUM_EXT("Source", s4_toacodec_mux_enum,
 			  snd_soc_dapm_get_enum_double,
 			  g12a_toacodec_mux_put_enum);
 
@@ -137,6 +154,13 @@ static const struct snd_soc_dapm_widget g12a_toacodec_widgets[] = {
 static const struct snd_soc_dapm_widget sm1_toacodec_widgets[] = {
 	SND_SOC_DAPM_MUX("SRC", SND_SOC_NOPM, 0, 0,
 			 &sm1_toacodec_mux),
+	SND_SOC_DAPM_SWITCH("OUT EN", SND_SOC_NOPM, 0, 0,
+			    &g12a_toacodec_out_enable),
+};
+
+static const struct snd_soc_dapm_widget s4_toacodec_widgets[] = {
+	SND_SOC_DAPM_MUX("SRC", SND_SOC_NOPM, 0, 0,
+			 &s4_toacodec_mux),
 	SND_SOC_DAPM_SWITCH("OUT EN", SND_SOC_NOPM, 0, 0,
 			    &g12a_toacodec_out_enable),
 };
@@ -218,6 +242,15 @@ static int sm1_toacodec_component_probe(struct snd_soc_component *c)
 				       CTRL0_BLK_CAP_INV_SM1);
 }
 
+static int s4_toacodec_component_probe(struct snd_soc_component *c)
+{
+	/* Static clock parameters; mclk/bclk gates are separate from the data enable */
+	return snd_soc_component_write(c, TOACODEC_CTRL0,
+				       CTRL0_BLK_CAP_INV_SM1 |
+				       CTRL0_MCLK_EN_S4 | CTRL0_BCLK_EN_S4 |
+				       BIT(22));
+}
+
 static const struct snd_soc_dapm_route g12a_toacodec_routes[] = {
 	{ "SRC", "I2S A", "IN A Playback" },
 	{ "SRC", "I2S B", "IN B Playback" },
@@ -256,6 +289,17 @@ static const struct snd_soc_component_driver sm1_toacodec_component_drv = {
 	.endianness		= 1,
 };
 
+static const struct snd_soc_component_driver s4_toacodec_component_drv = {
+	.probe			= s4_toacodec_component_probe,
+	.controls		= sm1_toacodec_controls,
+	.num_controls		= ARRAY_SIZE(sm1_toacodec_controls),
+	.dapm_widgets		= s4_toacodec_widgets,
+	.num_dapm_widgets	= ARRAY_SIZE(s4_toacodec_widgets),
+	.dapm_routes		= g12a_toacodec_routes,
+	.num_dapm_routes	= ARRAY_SIZE(g12a_toacodec_routes),
+	.endianness		= 1,
+};
+
 static const struct regmap_config g12a_toacodec_regmap_cfg = {
 	.reg_bits	= 32,
 	.val_bits	= 32,
@@ -276,6 +320,15 @@ static const struct g12a_toacodec_match_data sm1_toacodec_match_data = {
 	.field_bclk_sel	= REG_FIELD(TOACODEC_CTRL0, 4, 6),
 };
 
+static const struct g12a_toacodec_match_data s4_toacodec_match_data = {
+	.component_drv	= &s4_toacodec_component_drv,
+	.field_dat_sel	= REG_FIELD(TOACODEC_CTRL0, 19, 20),
+	.field_lrclk_sel = REG_FIELD(TOACODEC_CTRL0, 12, 14),
+	.field_bclk_sel	= REG_FIELD(TOACODEC_CTRL0, 4, 6),
+	.field_ch1_sel	= REG_FIELD(TOACODEC_CTRL0, 22, 26),
+	.has_ch1_sel	= true,
+};
+
 static const struct of_device_id g12a_toacodec_of_match[] = {
 	{
 		.compatible = "amlogic,g12a-toacodec",
@@ -284,6 +337,10 @@ static const struct of_device_id g12a_toacodec_of_match[] = {
 	{
 		.compatible = "amlogic,sm1-toacodec",
 		.data = &sm1_toacodec_match_data,
+	},
+	{
+		.compatible = "amlogic,s4-toacodec",
+		.data = &s4_toacodec_match_data,
 	},
 	{}
 };
@@ -336,6 +393,12 @@ static int g12a_toacodec_probe(struct platform_device *pdev)
 	priv->field_bclk_sel = devm_regmap_field_alloc(dev, map, data->field_bclk_sel);
 	if (IS_ERR(priv->field_bclk_sel))
 		return PTR_ERR(priv->field_bclk_sel);
+
+	if (data->has_ch1_sel) {
+		priv->field_ch1_sel = devm_regmap_field_alloc(dev, map, data->field_ch1_sel);
+		if (IS_ERR(priv->field_ch1_sel))
+			return PTR_ERR(priv->field_ch1_sel);
+	}
 
 	return devm_snd_soc_register_component(dev,
 			data->component_drv, g12a_toacodec_dai_drv,
