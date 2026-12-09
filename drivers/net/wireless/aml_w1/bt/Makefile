@@ -4,5 +4,4 @@
 obj-$(CONFIG_AML_W1) += sdio_bt.o
 sdio_bt-y := bt_hal_plateform.o
 
-# Only prefix $(srctree) when $(src) is relative (in-tree build)
-ccflags-y += -I$(if $(filter /%,$(src)),$(src),$(srctree)/$(src))
+ccflags-y += -I$(abspath $(dir $(lastword $(MAKEFILE_LIST))))
