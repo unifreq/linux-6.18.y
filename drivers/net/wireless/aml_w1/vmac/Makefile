@@ -5,13 +5,16 @@ obj-$(CONFIG_AML_W1) += aml_sdio.o vlsicomm.o
 
 aml_sdio-y := w1_sdio/w1_sdio.o wifi_dt.o
 
-# $(src) is relative to $(srctree) for in-tree builds but already absolute
-# for external (M=) builds, so only prefix $(srctree) when it is relative.
-w1-vmac-dir := $(if $(filter /%,$(src)),$(src),$(srctree)/$(src))
+# $(src) is relative to the external module root for M= builds and may be
+# relative to the kernel source directory for in-tree submake invocations.
+w1-vmac-dir := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 
 vlsicomm-srcs := $(wildcard $(w1-vmac-dir)/*.c $(w1-vmac-dir)/crypto/*.c)
 vlsicomm-objs-all := $(patsubst $(w1-vmac-dir)/%.c,%.o,$(vlsicomm-srcs))
-vlsicomm-y := $(filter-out wifi_dt.o,$(vlsicomm-objs-all))
+# Kbuild generates <module>.mod.c in the source directory for in-tree module
+# builds. Do not collect those generated sources into the other module: their
+# __this_module definitions otherwise cause duplicate-symbol errors with LLD.
+vlsicomm-y := $(filter-out wifi_dt.o %.mod.o,$(vlsicomm-objs-all))
 
 ccflags-y += -I$(w1-vmac-dir) -I$(w1-vmac-dir)/local_include -I$(w1-vmac-dir)/../common
 ccflags-y += -DSYSTEM64 -DPROJECT_W1 -DRF_T9026 -DUSE_T902X_RF -DWITH_RF
