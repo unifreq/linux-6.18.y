@@ -15,6 +15,7 @@
 #ifndef __INC_HAL8188EPHYCFG_H__
 #define __INC_HAL8188EPHYCFG_H__
 
+struct dm_struct;
 
 /*--------------------------Define Parameters-------------------------------*/
 #define LOOP_LIMIT				5

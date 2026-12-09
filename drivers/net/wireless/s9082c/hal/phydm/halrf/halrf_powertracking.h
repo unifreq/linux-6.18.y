@@ -40,4 +40,7 @@ void halrf_update_init_rate_work_item_callback(
 
 void halrf_set_pwr_track(void *dm_void, u8 enable);
 
+u8 get_swing_index(void *dm_void);
+u8 get_cck_swing_index(void *dm_void);
+
 #endif /*#ifndef __HALRF_POWERTRACKING_H__*/

@@ -193,6 +193,8 @@ phydm_api_trx_mode(void *dm_void, enum bb_path tx_path, enum bb_path rx_path,
 
 #endif
 
+u8 config_phydm_read_txagc_n(void *dm_void, enum rf_path path, u8 hw_rate);
+
 #ifdef CONFIG_MCC_DM
 #ifdef DYN_ANT_WEIGHTING_SUPPORT
 void phydm_dynamic_ant_weighting_mcc_8822b(void *dm_void);

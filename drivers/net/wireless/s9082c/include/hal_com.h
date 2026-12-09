@@ -795,6 +795,8 @@ static inline void rtw_enter_protsel_atimdtim(_adapter *padapter, u8 port_sel) {
 static inline bool rtw_assert_protsel_atimdtim(_adapter *padapter, u32 addr, u8 len) {return true; }
 static inline void rtw_leave_protsel_atimdtim(_adapter *padapter) {}
 #endif
+u8 MgntQuery_NssTxRate(u16 Rate);
+
 #ifdef CONFIG_PROTSEL_MACSLEEP
 void rtw_enter_protsel_macsleep(_adapter *padapter, u8 sel);
 bool rtw_assert_protsel_macsleep(_adapter *padapter, u32 addr, u8 len);

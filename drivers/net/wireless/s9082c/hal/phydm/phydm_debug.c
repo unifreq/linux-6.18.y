@@ -2502,7 +2502,6 @@ void phydm_dm_summary(void *dm_void, u8 macid)
 	struct phydm_cfo_track_struct *cfo_t = &dm->dm_cfo_track;
 	struct cmn_sta_info *sta = NULL;
 	struct ra_sta_info *ra = NULL;
-	struct dtp_info *dtp = NULL;
 	u64 comp = dm->support_ability;
 	u64 pause_comp = dm->pause_ability;
 
@@ -2523,7 +2522,6 @@ void phydm_dm_summary(void *dm_void, u8 macid)
 	}
 
 	ra = &sta->ra_info;
-	dtp = &sta->dtp_stat;
 	pr_debug("[%s]===========>\n", __func__);
 
 	pr_debug("00.(%s) %-12s: IGI=0x%x, Dyn_Rng=0x%x~0x%x, FA_th={%d,%d,%d}\n",
@@ -2545,7 +2543,7 @@ void phydm_dm_summary(void *dm_void, u8 macid)
 		 ((comp & ODM_BB_DYNAMIC_TXPWR) ?
 		 ((pause_comp & ODM_BB_DYNAMIC_TXPWR) ? "P" : "V") : "."),
 		 "DynTxPwr",
-		 dtp->sta_tx_high_power_lvl);
+		 sta->dtp_stat.sta_tx_high_power_lvl);
 #endif
 
 	pr_debug("05.(%s) %-12s: cck_pd_lv=%d\n",
@@ -3371,7 +3369,7 @@ static void phydm_set_txagc_dbg(void *dm_void, char input[][16], u32 *_used,
 	u8 i = 0, input_idx = 0;
 
 	for (i = 0; i < 5; i++) {
-		if (input[i + 1]) {
+		if (input[i + 1][0] != '\0') {
 			PHYDM_SSCANF(input[i + 1], DCMD_HEX, &var1[i]);
 			input_idx++;
 		}
@@ -3455,7 +3453,7 @@ static void phydm_debug_trace(void *dm_void, char input[][16], u32 *_used,
 	u8 i = 0;
 
 	for (i = 0; i < 5; i++) {
-		if (input[i + 1])
+		if (input[i + 1][0] != '\0')
 			PHYDM_SSCANF(input[i + 1], DCMD_DECIMAL, &val[i]);
 	}
 	comp = dm->debug_components;
@@ -3608,11 +3606,11 @@ static void phydm_fw_debug_trace(void *dm_void, char input[][16], u32 *_used,
 	u32 val[10] = {0};
 	u8 i, input_idx = 0;
 	char help[] = "-h";
-	u32 pre_fw_debug_components = 0, one = 1;
+	u32 one = 1;
 	u32 comp = 0;
 
 	for (i = 0; i < 5; i++) {
-		if (input[i + 1]) {
+		if (input[i + 1][0] != '\0') {
 			PHYDM_SSCANF(input[i + 1], DCMD_DECIMAL, &val[i]);
 			input_idx++;
 		}
@@ -3621,7 +3619,6 @@ static void phydm_fw_debug_trace(void *dm_void, char input[][16], u32 *_used,
 	if (input_idx == 0)
 		return;
 
-	pre_fw_debug_components = dm->fw_debug_components;
 	comp = dm->fw_debug_components;
 
 	if ((strcmp(input[1], help) == 0)) {
@@ -3998,7 +3995,7 @@ static void phydm_dump_reg(void *dm_void, char input[][16], u32 *_used, char *ou
 	u32 out_len = *_out_len;
 	u32 addr = 0;
 
-	if (input[1])
+	if (input[1][0] != '\0')
 		PHYDM_SSCANF(input[1], DCMD_DECIMAL, &var1[0]);
 
 	if ((strcmp(input[1], help) == 0)) {
@@ -4180,7 +4177,7 @@ static void phydm_per_tone_evm(void *dm_void, char input[][16], u32 *_used,
 	}
 
 	for (i = 0; i < 4; i++) {
-		if (input[i + 1])
+		if (input[i + 1][0] != '\0')
 			PHYDM_SSCANF(input[i + 1], DCMD_DECIMAL, &var1[i]);
 	}
 
@@ -4434,7 +4431,7 @@ static void phydm_ext_rf_element_ctrl(void *dm_void, char input[][16], u32 *_use
 	u8 i = 0, input_idx = 0;
 
 	for (i = 0; i < 5; i++) {
-		if (input[i + 1]) {
+		if (input[i + 1][0] != '\0') {
 			PHYDM_SSCANF(input[i + 1], DCMD_DECIMAL, &val[i]);
 			input_idx++;
 		}
@@ -4860,7 +4857,7 @@ static void phydm_reg_monitor(void *dm_void, char input[][16], u32 *_used,
 	u8 i = 0;
 
 	for (i = 0; i < 7; i++) {
-		if (input[i + 1])
+		if (input[i + 1][0] != '\0')
 			PHYDM_SSCANF(input[i + 1], DCMD_DECIMAL, &var1[i]);
 	}
 
@@ -5355,7 +5352,7 @@ void phydm_cmd_parser(struct dm_struct *dm, char input[][MAX_ARGV],
 		break;
 
 	case PHYDM_DIS_HTSTF_CONTROL: {
-		if (input[1])
+		if (input[1][0] != '\0')
 			PHYDM_SSCANF(input[1], DCMD_DECIMAL, &var1[0]);
 
 		if (var1[0] == 1) {
@@ -5479,22 +5476,24 @@ s32 phydm_cmd(struct dm_struct *dm, char *input, u32 in_len, u8 flag,
 {
 	char *token;
 	u32 argc = 0;
-	char argv[MAX_ARGC][MAX_ARGV];
+	char argv[MAX_ARGC][MAX_ARGV] = {{0}};
 
-	do {
+	if (in_len && input[in_len - 1] == '\n')
+		input[in_len - 1] = '\0';
+
+	while (argc < MAX_ARGC) {
+		size_t len;
+
 		token = strsep(&input, ", ");
-		if (token) {
-			if (strlen(token) <= MAX_ARGV)
-				strcpy(argv[argc], token);
-
-			argc++;
-		} else {
+		if (!token)
 			break;
-		}
-	} while (argc < MAX_ARGC);
 
-	if (argc == 1)
-		argv[0][strlen(argv[0]) - 1] = '\0';
+		len = strlen(token);
+		if (len >= MAX_ARGV)
+			return -EINVAL;
+		memcpy(argv[argc], token, len + 1);
+		argc++;
+	}
 
 	phydm_cmd_parser(dm, argv, argc, flag, output, out_len);
 
@@ -5828,17 +5827,18 @@ void phydm_fw_trace_handler_8051(void *dm_void, u8 *buffer, u8 cmd_len)
 #else
 
 	int i = 0;
-	u8 extend_c2h_sub_id = 0, extend_c2h_dbg_len = 0;
-	u8 extend_c2h_dbg_seq = 0;
+	u8 extend_c2h_sub_id __maybe_unused = 0;
+	u8 extend_c2h_dbg_len __maybe_unused = 0;
+	u8 extend_c2h_dbg_seq __maybe_unused = 0;
 	u8 fw_debug_trace[128];
-	u8 *extend_c2h_dbg_content = 0;
+	u8 *extend_c2h_dbg_content = buffer + 2; /*@DbgSeq+DbgContent for show HEX*/
+	u8 *buffer_end = buffer + cmd_len;
 
-	if (cmd_len > 127)
+	if (cmd_len < 4)
 		return;
 
 	extend_c2h_sub_id = buffer[0];
 	extend_c2h_dbg_len = buffer[1];
-	extend_c2h_dbg_content = buffer + 2; /*@DbgSeq+DbgContent for show HEX*/
 
 #if (DM_ODM_SUPPORT_TYPE == ODM_WIN)
 	RT_DISP(FC2H, C2H_Summary, ("[Extend C2H packet], Extend_c2hSubId=0x%x, extend_c2h_dbg_len=%d\n",
@@ -5848,6 +5848,9 @@ void phydm_fw_trace_handler_8051(void *dm_void, u8 *buffer, u8 cmd_len)
 #endif
 
 go_backfor_aggre_dbg_pkt:
+	if (buffer_end - buffer < 4)
+		return;
+
 	i = 0;
 	extend_c2h_dbg_seq = buffer[2];
 	extend_c2h_dbg_content = buffer + 3;
@@ -5856,13 +5859,14 @@ go_backfor_aggre_dbg_pkt:
 	RT_DISP(FC2H, C2H_Summary, ("[RTKFW, SEQ= %d] :", extend_c2h_dbg_seq));
 #endif
 
-	for (;; i++) {
+	while (&extend_c2h_dbg_content[i + 1] < buffer_end &&
+	       i < sizeof(fw_debug_trace) - 2) {
 		fw_debug_trace[i] = extend_c2h_dbg_content[i];
 		if (extend_c2h_dbg_content[i + 1] == '\0') {
 			fw_debug_trace[i + 1] = '\0';
 			PHYDM_DBG(dm, DBG_FW_TRACE, "[FW DBG Msg] %s",
 				  &fw_debug_trace[0]);
-			break;
+			return;
 		} else if (extend_c2h_dbg_content[i] == '\n') {
 			fw_debug_trace[i + 1] = '\0';
 			PHYDM_DBG(dm, DBG_FW_TRACE, "[FW DBG Msg] %s",
@@ -5870,6 +5874,7 @@ go_backfor_aggre_dbg_pkt:
 			buffer = extend_c2h_dbg_content + i + 3;
 			goto go_backfor_aggre_dbg_pkt;
 		}
+		i++;
 	}
 
 #endif

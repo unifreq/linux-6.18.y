@@ -708,14 +708,11 @@ __inline static u8 *recvframe_put(union recv_frame *precvframe, sint sz)
 
 	/* used for append sz bytes from ptr to rx_tail, update rx_tail and return the updated rx_tail to the caller */
 	/* after putting, rx_tail must be still larger than rx_end. */
-	unsigned char *prev_rx_tail;
 
 	/* RTW_INFO("recvframe_put: len=%d\n", sz); */
 
 	if (precvframe == NULL)
 		return NULL;
-
-	prev_rx_tail = precvframe->u.hdr.rx_tail;
 
 	precvframe->u.hdr.rx_tail += sz;
 
@@ -821,6 +818,8 @@ u8 adapter_allow_bmc_data_rx(_adapter *adapter);
 s32 pre_recv_entry(union recv_frame *precvframe, u8 *pphy_status);
 void count_rx_stats(_adapter *padapter, union recv_frame *prframe, struct sta_info *sta);
 
+
+int recv_frame_monitor(_adapter *padapter, union recv_frame *rframe);
 
 /* -Wmissing-prototypes: cross-file declarations */
 extern sint recv_decache(union recv_frame *precv_frame);
