@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * TY1612 set-top box (Amlogic S905L3B, "GXLX2")
+ *
+ * Built on the S905W P281 reference design. Differences from the reference
+ * design are all in this file: 2 GiB of RAM, eMMC on sd_emmc_c, 100M internal
+ * PHY, the G12A-style DW-HDMI register map, a Realtek RTL8822CS combo module
+ * (SDIO Wi-Fi + UART Bluetooth) and the front-panel LEDs.
+ *
+ * GPIO numbers in the vendor device tree use the same numbering as the
+ * mainline pin controller up to GPIODV and GPIOX_0..18; pin 98/99 are
+ * GPIOCLK_0/1 here.
+ */
+
+/dts-v1/;
+
+#include <dt-bindings/leds/common.h>
+#include "meson-gxl-s905w-p281.dts"
+
+/ {
+	compatible = "amlogic,ty1612", "amlogic,s905w", "amlogic,meson-gxl";
+	model = "TY1612 (S905L3B) Box";
+
+	memory@0 {
+		device_type = "memory";
+		reg = <0x0 0x0 0x0 0x80000000>;
+	};
+
+	leds {
+		compatible = "gpio-leds";
+
+		led-sys-green {
+			color = <LED_COLOR_ID_GREEN>;
+			function = LED_FUNCTION_POWER;
+			gpios = <&gpio_ao GPIOAO_2 GPIO_ACTIVE_HIGH>;
+			default-state = "on";
+		};
+
+		led-sys-red {
+			color = <LED_COLOR_ID_RED>;
+			function = LED_FUNCTION_POWER;
+			gpios = <&gpio_ao GPIOAO_3 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+
+		led-net-red {
+			color = <LED_COLOR_ID_RED>;
+			function = LED_FUNCTION_LAN;
+			gpios = <&gpio GPIODV_27 GPIO_ACTIVE_HIGH>;
+			default-state = "on";
+		};
+
+		led-net-green {
+			color = <LED_COLOR_ID_GREEN>;
+			function = LED_FUNCTION_LAN;
+			gpios = <&gpio GPIOX_0 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+
+		led-remote {
+			color = <LED_COLOR_ID_BLUE>;
+			function = LED_FUNCTION_INDICATOR;
+			gpios = <&gpio GPIODV_29 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+			linux,default-trigger = "rc-feedback";
+		};
+	};
+};
+
+/*
+ * The GPU in the S905L3B has one pp core less (two in total) than the one in
+ * the other S905X/W parts.
+ */
+&mali {
+	interrupts = <GIC_SPI 160 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 161 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 162 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 163 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 164 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 165 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 166 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 167 IRQ_TYPE_LEVEL_HIGH>;
+	interrupt-names = "gp", "gpmmu", "pp", "pmu", "pp0", "ppmmu0", "pp1", "ppmmu1";
+};
+
+/*
+ * The Mali voltage rail is not controllable on this board. lima still asks for
+ * a "mali" regulator because the shared OPP table carries voltages, and without
+ * one the whole OPP table is rejected (devfreq never registers and the GPU is
+ * stuck at the lowest OPP, 125 MHz). Provide a fixed 950 mV placeholder so the
+ * OPPs can be used; there is nothing to actually program on the rail.
+ */
+/ {
+	vdd_gpu: regulator-vdd-gpu {
+		compatible = "regulator-fixed";
+		regulator-name = "VDD_GPU";
+		regulator-min-microvolt = <950000>;
+		regulator-max-microvolt = <950000>;
+		regulator-always-on;
+	};
+};
+
+&mali {
+	mali-supply = <&vdd_gpu>;
+};
+
+/*
+ * The top OPPs inherited from the S905W/X reference design are unstable on this
+ * part: the system crashes at 744 MHz. Limit the GPU to 500 MHz.
+ */
+&gpu_opp_table {
+	opp-666666666 {
+		status = "disabled";
+	};
+
+	opp-744000000 {
+		status = "disabled";
+	};
+};
+
+/* There is no SD card slot; the P281 base enables this controller. */
+&sd_emmc_b {
+	status = "disabled";
+};
+
+&sd_emmc_c {
+	status = "okay";
+	bus-width = <8>;
+	cap-mmc-highspeed;
+	mmc-ddr-1_8v;
+	mmc-hs200-1_8v;
+	max-frequency = <25000000>;
+};
+
+&internal_phy {
+	max-speed = <100>;
+};
+
+/* GXLX2: DW-HDMI uses G12A-style direct register mapping */
+&hdmi_tx {
+	compatible = "amlogic,meson-g12a-dw-hdmi";
+	reg = <0x0 0xda800000 0x0 0x10000>;
+};
+
+/*
+ * RTL8822CS Wi-Fi on SDIO. The vendor tree names GPIOX_9 as the module power
+ * pin (WL_REG_ON) and GPIOX_10 as the wake-up interrupt; the 32.768 kHz clock
+ * comes from the P281 wifi32k PWM clock.
+ *
+ * The fast SDIO modes are not reliable on this board: at SDR104 (100 MHz) and
+ * even at 50 MHz the rtw88 driver logs "sdio read32 failed (-84)" and the efuse
+ * read can fail. Cap the bus at 25 MHz, which runs clean.
+ */
+&sdio_pwrseq {
+	reset-gpios = <&gpio GPIOX_9 GPIO_ACTIVE_LOW>;
+};
+
+&sd_emmc_a {
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	max-frequency = <25000000>;
+	/delete-property/ sd-uhs-sdr104;
+
+	/delete-node/ wifi@1;
+};
+
+/*
+ * RTL8822CS Bluetooth on UART_A (H5 / 3-wire UART with RTS/CTS). The vendor
+ * tree uses a single pin (GPIOCLK_1) for both enable and reset, and pulls CTS
+ * down; match that pinmux.
+ *
+ * Needs rtl_bt/rtl8822cs_fw.bin and rtl_bt/rtl8822cs_config.bin. The stock
+ * config asks the driver to switch the UART to 1.5 Mbaud, but the GXL uart_A
+ * baud clock is 24 MHz / 3 = 8 MHz and can only produce 8 MHz / (n + 1): 1.5
+ * Mbaud comes out as 1.6 Mbaud (+6.7 %), so after the switch the controller
+ * never answers and the firmware download times out. Use a config whose UART
+ * section requests 1 Mbaud (8 MHz / 8, exact) with flow control off.
+ */
+&uart_a_cts_rts_pins {
+	mux {
+		/delete-property/ bias-disable;
+		bias-pull-down;
+	};
+};
+
+&uart_A {
+	status = "okay";
+	pinctrl-0 = <&uart_a_pins>, <&uart_a_cts_rts_pins>;
+	pinctrl-names = "default";
+	uart-has-rtscts;
+
+	bluetooth {
+		compatible = "realtek,rtl8822cs-bt";
+		enable-gpios = <&gpio GPIOCLK_1 GPIO_ACTIVE_HIGH>;
+	};
+};
