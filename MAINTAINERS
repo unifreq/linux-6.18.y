@@ -22363,6 +22363,7 @@ L:	linux-iio@vger.kernel.org
 S:	Maintained
 F:	Documentation/devicetree/bindings/pwm/pwm-rockchip.yaml
 F:	Documentation/devicetree/bindings/pwm/rockchip,rk3576-pwm.yaml
+F:	drivers/counter/rockchip-pwm-capture.c
 F:	drivers/mfd/rockchip-pwm-v4.c
 F:	drivers/pwm/pwm-rockchip.c
 F:	include/linux/mfd/rockchip-pwm-v4.h
