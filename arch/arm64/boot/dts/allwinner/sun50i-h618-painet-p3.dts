@@ -63,6 +63,37 @@
 			default-state = "on";
 		};
 	};
+
+	/*
+	 * GPU OPP 表：让 panfrost 注册 devfreq 实例，实现动态调频。
+	 * PLL_GPU 是 osc24M 上的整数 nkmp，可精确得到的档位为
+	 * 24*18=432、24*45/2=540、24*50/2=600、24*27=648 MHz；
+	 * 650 MHz 无法整除，最接近的可用档位是 648 MHz。
+	 * vdd-gpu-sys(dcdc1) 当前固定 900 mV，四档统一不调压。
+	 */
+	gpu_opp_table: opp-table-gpu {
+		compatible = "operating-points-v2";
+
+		opp-432000000 {
+			opp-hz = /bits/ 64 <432000000>;
+			opp-microvolt = <900000>;
+		};
+
+		opp-540000000 {
+			opp-hz = /bits/ 64 <540000000>;
+			opp-microvolt = <900000>;
+		};
+
+		opp-600000000 {
+			opp-hz = /bits/ 64 <600000000>;
+			opp-microvolt = <900000>;
+		};
+
+		opp-648000000 {
+			opp-hz = /bits/ 64 <648000000>;
+			opp-microvolt = <900000>;
+		};
+	};
 };
 
 &cpu0 {
@@ -75,6 +106,7 @@
 
 &gpu {
 	mali-supply = <&reg_dcdc1>;
+	operating-points-v2 = <&gpu_opp_table>;
 	status = "okay";
 };
 

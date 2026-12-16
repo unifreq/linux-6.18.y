@@ -151,6 +151,7 @@ static int sun50i_h6_ppu_probe(struct platform_device *pdev)
 	for (i = 0; i < data->nr_domains; i++) {
 		struct sun50i_h6_ppu_pd *pd = &pds[i];
 		const struct sun50i_h6_ppu_desc *desc = &data->descs[i];
+		bool is_off;
 
 		pd->genpd.name		= desc->name;
 		pd->genpd.power_off	= sun50i_h6_ppu_pd_power_off;
@@ -161,8 +162,26 @@ static int sun50i_h6_ppu_probe(struct platform_device *pdev)
 		pd->reg			= base + desc->offset - PD_H6_PPU_OFFSET;
 		pd->gate_mask		= desc->mask;
 
-		ret = pm_genpd_init(&pd->genpd, NULL,
-				    !sun50i_h6_ppu_power_status(pd));
+		/*
+		 * Some H616 boards come up with an always-on rail gated, and the
+		 * gate bit may read back as off even after writing it. A domain
+		 * flagged GENPD_FLAG_ALWAYS_ON must not start out powered off,
+		 * otherwise pm_genpd_init() fails and the whole provider is torn
+		 * down, taking the GPU domain with it. Try to ungate first; if the
+		 * bit still reads off, trust the descriptor and keep the domain.
+		 */
+		is_off = !sun50i_h6_ppu_power_status(pd);
+		if (is_off && (desc->flags & FLAG_PPU_ALWAYS_ON)) {
+			sun50i_h6_ppu_pd_power_on(&pd->genpd);
+			if (!sun50i_h6_ppu_power_status(pd)) {
+				dev_warn(dev,
+					 "%s power domain reads as off, keeping it always-on\n",
+					 desc->name);
+				is_off = false;
+			}
+		}
+
+		ret = pm_genpd_init(&pd->genpd, NULL, is_off);
 		if (ret) {
 			dev_warn(dev, "Failed to add %s power domain: %d\n",
 				 desc->name, ret);

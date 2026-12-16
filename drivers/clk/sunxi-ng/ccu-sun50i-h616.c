@@ -221,10 +221,16 @@ static struct ccu_nkmp pll_de_clk = {
  * fixed values in the probe routine. Sigma-delta modulation allows providing a
  * fractional-N divider in the PLL, to help reaching those specific
  * frequencies with less error.
+ *
+ * The rates are the PLL output before the fixed post-divider (24 MHz * N / M
+ * plus the sigma-delta offset), because ccu_nm multiplies the requested rate
+ * by fixed_post_div before looking it up here. Listing the post-divided rates
+ * means the lookup never matches and the PLL falls back to an integer N/M
+ * approximation that runs audio about 30% slow.
  */
 static struct ccu_sdm_setting pll_audio_sdm_table[] = {
-	{ .rate = 90316800, .pattern = 0xc001288d, .m = 3, .n = 22 },
-	{ .rate = 98304000, .pattern = 0xc001eb85, .m = 5, .n = 40 },
+	{ .rate = 180633600, .pattern = 0xc001288d, .m = 3, .n = 22 },
+	{ .rate = 196608000, .pattern = 0xc001eb85, .m = 5, .n = 40 },
 };
 
 #define SUN50I_H616_PLL_AUDIO_REG	0x078
