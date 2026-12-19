@@ -629,6 +629,7 @@
 };
 
 &emmc_phy {
+	rockchip,enable-strobe-pulldown;
 	status = "okay";
 };
 
@@ -639,6 +640,7 @@
 	supports-emmc;
 	non-removable;
 	keep-power-in-suspend;
+	assigned-clock-rates = <150000000>;
 	status = "okay";
 };
 
