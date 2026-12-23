@@ -439,10 +439,6 @@ static int counter_chrdev_release(struct inode *inode, struct file *filp)
 	}
 
 	ret = counter_disable_events(counter);
-	if (ret < 0) {
-		mutex_unlock(&counter->ops_exist_lock);
-		return ret;
-	}
 
 out_unlock:
 	mutex_unlock(&counter->ops_exist_lock);
