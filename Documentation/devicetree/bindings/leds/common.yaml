@@ -74,11 +74,11 @@ properties:
     default: off
 
   linux,default-trigger:
-    description:
+    description: |
       This parameter, if present, is a string defining the trigger assigned to
       the LED.
 
-      If the trigger is "netdev", an optional child node "netdev" can be used
+      If the trigger is netdev, an optional child node netdev can be used
       to configure initial values for the link, rx, tx and device-name
       properties. For example:
 
