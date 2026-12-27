@@ -861,6 +861,11 @@ properties:
           - const: linkease,easepi-r1
           - const: rockchip,rk3568
 
+      - description: Linkfog ALA2
+        items:
+          - const: linkfog,ala2
+          - const: rockchip,rk3568
+
       - description: Luckfox Core3576 Module based boards
         items:
           - enum:

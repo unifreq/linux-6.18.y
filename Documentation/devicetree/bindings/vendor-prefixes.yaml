@@ -923,6 +923,8 @@ patternProperties:
     description: Lichee Pi
   "^linaro,.*":
     description: Linaro Limited
+  "^linkfog,.*":
+    description: Linkfog
   "^lincolntech,.*":
     description: Lincoln Technology Solutions
   "^lineartechnology,.*":
