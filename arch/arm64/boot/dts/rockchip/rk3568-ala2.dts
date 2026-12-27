@@ -320,7 +320,7 @@
 &hdmi {
 	avdd-0v9-supply = <&vdda0v9_image>;
 	avdd-1v8-supply = <&vcca1v8_pmu>;
-	status = "disabled";
+	status = "okay";
 };
 
 &hdmi_in {
@@ -336,7 +336,7 @@
 };
 
 &hdmi_sound {
-	status = "disabled";
+	status = "okay";
 };
 
 &i2c0 {
@@ -752,11 +752,11 @@
 };
 
 &vop {
-	status = "disabled";
+	status = "okay";
 };
 
 &vop_mmu {
-	status = "disabled";
+	status = "okay";
 };
 
 &vp0 {
