@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * MINIX NEO U22-XJ, a TV box that is close to the Beelink GT-King.
+ * Only the differences from the GT-King are in this file.
+ *
+ * The compatible string is inherited on purpose: brcmfmac uses it to find
+ * the BCM4356 files (brcmfmac4356-sdio.azw,gtking.*), which work here.
+ */
+
+/dts-v1/;
+
+#include "meson-g12b-gtking.dts"
+
+/ {
+	model = "MINIX NEO U22-XJ";
+
+	memory@0 {
+		reg = <0x0 0x0 0x0 0xf0000000>;
+	};
+
+	/*
+	 * SPDIF out is on GPIOH_4, which resets the USB hub on this board.
+	 * The sound card needs it, so sound stays off for now.
+	 */
+	sound {
+		status = "disabled";
+	};
+};
+
+&gpio {
+	/* Reset of the on-board Genesys USB hub (05e3:0610, 05e3:0612) */
+	usb-hub-hog {
+		gpio-hog;
+		gpios = <GPIOH_4 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "usb-hub-reset";
+	};
+};
+
+&spdifout_a {
+	status = "disabled";
+};
+
+&usb_pwr_en {
+	gpio = <&gpio GPIOH_5 GPIO_ACTIVE_HIGH>;
+	regulator-always-on;
+};
