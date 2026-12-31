@@ -116,6 +116,9 @@
 
 #define HIF_TX_TERMINATOR_LEN               4
 
+/* MTU for hosts that cannot send a full frame in one SDIO request */
+#define HIF_SMALL_REQ_MTU                   1408
+
 #if CFG_SDIO_TX_AGG
 #define HIF_TX_COALESCING_BUFFER_SIZE       (HIF_TX_MAX_AGG_LENGTH)
 #else
@@ -213,6 +216,11 @@ typedef struct _GL_HIF_INFO_T {
 	QUE_T rFreeQueue;
 	BOOLEAN fgIsPendingInt;
 
+	/* Host cannot read one full RX packet plus the RX enhance mode status
+	 * trailer in a single SDIO request
+	 */
+	BOOLEAN fgIsSmallReqHost;
+
 	UINT_32 au4PendingTxDoneCount[6];
 
 	/* Statistic counter */
@@ -248,6 +256,8 @@ VOID glUnregisterBus(remove_card pfRemove);
 VOID glSetHifInfo(P_GLUE_INFO_T prGlueInfo, ULONG ulCookie);
 
 VOID glClearHifInfo(P_GLUE_INFO_T prGlueInfo);
+
+VOID glLimitMtu(P_GLUE_INFO_T prGlueInfo, struct net_device *prDev);
 
 BOOL glBusInit(PVOID pvData);
 

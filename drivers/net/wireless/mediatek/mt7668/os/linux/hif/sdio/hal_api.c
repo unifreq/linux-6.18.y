@@ -547,7 +547,10 @@ VOID halDevInit(IN P_ADAPTER_T prAdapter)
 
 		/* 4 <2.2> Setup RX enhancement mode */
 #if CFG_SDIO_RX_ENHANCE
-		u4Value |= WHCR_RX_ENHANCE_MODE_EN;
+		if (prAdapter->prGlueInfo->rHifInfo.fgIsSmallReqHost)
+			u4Value &= ~WHCR_RX_ENHANCE_MODE_EN;
+		else
+			u4Value |= WHCR_RX_ENHANCE_MODE_EN;
 #else
 		u4Value &= ~WHCR_RX_ENHANCE_MODE_EN;
 #endif /* CFG_SDIO_RX_AGG */
@@ -1393,7 +1396,14 @@ VOID halProcessRxInterrupt(IN P_ADAPTER_T prAdapter)
 {
 #if CFG_SDIO_INTR_ENHANCE
 #if CFG_SDIO_RX_AGG
-	halRxSDIOAggReceiveRFBs(prAdapter);
+	/* An aggregated read only works as one SDIO request. If the host has to
+	 * split it, the chip ends the aggregate after the first part and the
+	 * status trailer is garbage. Read packet by packet in that case.
+	 */
+	if (prAdapter->prGlueInfo->rHifInfo.fgIsSmallReqHost)
+		halRxSDIOEnhanceReceiveRFBs(prAdapter);
+	else
+		halRxSDIOAggReceiveRFBs(prAdapter);
 #else
 	halRxSDIOEnhanceReceiveRFBs(prAdapter);
 #endif
@@ -1697,6 +1707,11 @@ UINT_32 halGetValidCoalescingBufSize(IN P_ADAPTER_T prAdapter)
 					prSdioFunc->card->host->max_blk_count;
 	if (u4BufSize > u4RuntimeMaxBuf)
 		u4BufSize = u4RuntimeMaxBuf;
+
+	prHifInfo->fgIsSmallReqHost = u4BufSize < CFG_RX_MAX_PKT_SIZE +
+		HIF_RX_ENHANCE_MODE_PAD_LEN + sizeof(ENHANCE_MODE_DATA_STRUCT_T);
+	if (prHifInfo->fgIsSmallReqHost)
+		DBGLOG(INIT, WARN, "SDIO host limit %u bytes, RX aggregation off\n", u4BufSize);
 
 	DBGLOG(INIT, TRACE, "\n"
 				"Final buf : 0x%X\n"
