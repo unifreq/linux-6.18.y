@@ -658,6 +658,9 @@ BOOLEAN p2pNetRegister(P_GLUE_INFO_T prGlueInfo, BOOLEAN fgIsRtnlLockAcquired)
 	netif_carrier_off(prGlueInfo->prP2PInfo[0]->prDevHandler);
 	netif_tx_stop_all_queues(prGlueInfo->prP2PInfo[0]->prDevHandler);
 
+#if defined(_HIF_SDIO)
+	glLimitMtu(prGlueInfo, prGlueInfo->prP2PInfo[0]->prDevHandler);
+#endif
 	/* register for net device */
 	if (register_netdev(prGlueInfo->prP2PInfo[0]->prDevHandler) < 0) {
 		DBGLOG(INIT, WARN, "unable to register netdevice for p2p\n");
@@ -676,6 +679,9 @@ BOOLEAN p2pNetRegister(P_GLUE_INFO_T prGlueInfo, BOOLEAN fgIsRtnlLockAcquired)
 		netif_carrier_off(prGlueInfo->prP2PInfo[1]->prDevHandler);
 		netif_tx_stop_all_queues(prGlueInfo->prP2PInfo[1]->prDevHandler);
 
+#if defined(_HIF_SDIO)
+		glLimitMtu(prGlueInfo, prGlueInfo->prP2PInfo[1]->prDevHandler);
+#endif
 		/* register for net device */
 		if (register_netdev(prGlueInfo->prP2PInfo[1]->prDevHandler) < 0) {
 			DBGLOG(INIT, WARN, "unable to register netdevice for p2p\n");

@@ -2469,6 +2469,9 @@ static INT_32 wlanProbe(PVOID pvData, PVOID pvDriverData)
 		}
 #endif
 
+#if defined(_HIF_SDIO)
+		glLimitMtu(prGlueInfo, prWdev->netdev);
+#endif
 		/* 4 <3> Register the card */
 		i4DevIdx = wlanNetRegister(prWdev);
 		if (i4DevIdx < 0) {

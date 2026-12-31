@@ -62,6 +62,7 @@
 
 #include "gl_os.h"
 #include "precomp.h"
+#include <linux/if_vlan.h>
 
 #if MTK_WCN_HIF_SDIO
 #include "hif_sdio.h"
@@ -643,6 +644,34 @@ VOID glClearHifInfo(P_GLUE_INFO_T prGlueInfo)
 	/* ASSERT(prGlueInfo); */
 	/* prHif = &prGlueInfo->rHifInfo; */
 }				/* end of glClearHifInfo() */
+
+/*----------------------------------------------------------------------------*/
+/*!
+* \brief Limit the MTU if a full TX frame does not fit into one SDIO request.
+*
+* On Amlogic G12A (1536 byte limit) the calculated maximum of 1482 still stalls
+* TX, 1408 is stable.
+*
+* \param[in] prGlueInfo Pointer to glue info structure
+* \param[in] prDev      Net device, not registered yet
+*
+* \return (none)
+*/
+/*----------------------------------------------------------------------------*/
+VOID glLimitMtu(P_GLUE_INFO_T prGlueInfo, struct net_device *prDev)
+{
+	UINT_32 u4Max = prGlueInfo->prAdapter->u4CoalescingBufCachedSize -
+		NIC_TX_DESC_AND_PADDING_LENGTH - VLAN_ETH_HLEN - HIF_TX_TERMINATOR_LEN;
+
+	if (u4Max >= ETH_DATA_LEN)
+		return;
+
+	u4Max = min_t(UINT_32, u4Max, HIF_SMALL_REQ_MTU);
+
+	prDev->max_mtu = u4Max;
+	if (prDev->mtu > u4Max)
+		prDev->mtu = u4Max;
+}
 
 /*----------------------------------------------------------------------------*/
 /*!
