@@ -138,19 +138,16 @@ int aiu_fifo_startup(struct snd_pcm_substream *substream,
 
 	snd_soc_set_runtime_hwparams(substream, fifo->pcm);
 
-	/*
-	 * Make sure the buffer and period size are multiple of the fifo burst
-	 * size
-	 */
+	/* Use the FIFO block size unless the DAI needs a different step. */
 	ret = snd_pcm_hw_constraint_step(substream->runtime, 0,
 					 SNDRV_PCM_HW_PARAM_BUFFER_BYTES,
-					 fifo->fifo_block);
+					 fifo->buffer_step ?: fifo->fifo_block);
 	if (ret)
 		return ret;
 
 	ret = snd_pcm_hw_constraint_step(substream->runtime, 0,
 					 SNDRV_PCM_HW_PARAM_PERIOD_BYTES,
-					 fifo->fifo_block);
+					 fifo->period_step ?: fifo->fifo_block);
 	if (ret)
 		return ret;
 

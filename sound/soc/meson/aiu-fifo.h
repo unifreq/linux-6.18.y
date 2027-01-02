@@ -21,6 +21,8 @@ struct aiu_fifo {
 	const struct snd_pcm_hardware *pcm;
 	unsigned int mem_offset;
 	unsigned int fifo_block;
+	unsigned int buffer_step;	/* bytes, zero defaults to fifo_block */
+	unsigned int period_step;	/* bytes, zero defaults to fifo_block */
 	struct clk *pclk;
 	int irq;
 };

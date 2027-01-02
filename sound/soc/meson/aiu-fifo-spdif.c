@@ -4,6 +4,7 @@
 // Author: Jerome Brunet <jbrunet@baylibre.com>
 
 #include <linux/clk.h>
+#include <linux/of.h>
 #include <sound/pcm_params.h>
 #include <sound/soc.h>
 #include <sound/soc-dai.h>
@@ -27,6 +28,7 @@
 #define AIU_RST_SOFT_958_FAST			BIT(2)
 
 #define AIU_FIFO_SPDIF_BLOCK			8
+#define AIU_FIFO_SPDIF_GX_PERIOD_STEP		128
 
 static const struct snd_pcm_hardware fifo_spdif_pcm = {
 	.info = (SNDRV_PCM_INFO_INTERLEAVED |
@@ -194,6 +196,23 @@ int aiu_fifo_spdif_dai_probe(struct snd_soc_dai *dai)
 	fifo->fifo_block = 1;
 	fifo->pclk = aiu->spdif.clks[PCLK].clk;
 	fifo->irq = aiu->spdif.irq;
+
+	/*
+	 * On GXBB and GXM, periods which are not multiples of 128 bytes
+	 * cause periodic glitches and playback position drift. Keep
+	 * fifo_block at one for the inclusive DMA end address calculation.
+	 */
+	if (of_machine_is_compatible("amlogic,meson-gxbb") ||
+	    of_machine_is_compatible("amlogic,meson-gxm"))
+		fifo->period_step = AIU_FIFO_SPDIF_GX_PERIOD_STEP;
+
+	/*
+	 * GXM also needs the ring buffer aligned to 8 bytes to avoid
+	 * pointer drift at wraparound with odd stereo S16_LE buffer sizes.
+	 * This has not been verified on the other AIU platforms.
+	 */
+	if (of_machine_is_compatible("amlogic,meson-gxm"))
+		fifo->buffer_step = AIU_FIFO_SPDIF_BLOCK;
 
 	return 0;
 }
