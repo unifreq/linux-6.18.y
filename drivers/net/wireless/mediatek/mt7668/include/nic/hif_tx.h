@@ -72,7 +72,14 @@
 
 #define CMD_HDR_SIZE                        sizeof(WIFI_CMD_T)
 
+#if defined(_HIF_SDIO)
+/* Together with the 64 byte INIT_HIF_TX_HEADER_T a chunk has to fit into one
+ * SDIO request. The smallest known limit is 1536 bytes (Amlogic G12A SDIO).
+ */
+#define CMD_PKT_SIZE_FOR_IMAGE              1408
+#else
 #define CMD_PKT_SIZE_FOR_IMAGE              2048	/* !< 2048 Bytes CMD payload buffer */
+#endif
 
 /*! NIC_HIF_TX_HEADER_T (for short-header format) */
 /* DW 0, Byte 0,1 */

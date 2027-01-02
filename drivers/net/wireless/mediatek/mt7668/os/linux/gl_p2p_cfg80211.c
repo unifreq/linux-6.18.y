@@ -360,6 +360,9 @@ struct wireless_dev *mtk_p2p_cfg80211_add_iface(struct wiphy *wiphy,
 		netif_carrier_off(prP2pInfo->aprRoleHandler);
 		netif_tx_stop_all_queues(prP2pInfo->aprRoleHandler);
 
+#if defined(_HIF_SDIO)
+		glLimitMtu(prGlueInfo, prP2pInfo->aprRoleHandler);
+#endif
 		/* register for net device */
 		if (register_netdevice(prP2pInfo->aprRoleHandler) < 0) {
 			DBGLOG(P2P, TRACE, "mtk_p2p_cfg80211_add_iface 456\n");

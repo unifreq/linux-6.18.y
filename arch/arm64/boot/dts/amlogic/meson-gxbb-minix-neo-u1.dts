@@ -173,6 +173,21 @@
 	vref-supply = <&avdd18_usb_adc>;
 };
 
+&sd_emmc_b {
+	/delete-property/ cap-sd-highspeed;
+	/delete-property/ sd-uhs-sdr12;
+	/delete-property/ sd-uhs-sdr25;
+	/delete-property/ sd-uhs-sdr50;
+};
+
+/* On the NEO U1, GPIOAO_5 low selects 3.3 V. */
+&vddio_card {
+	regulator-min-microvolt = <3300000>;
+	gpios-states = <0>;
+	states = <3300000 0>,
+		 <1800000 1>;
+};
+
 /* This is connected to the Bluetooth module: */
 &uart_A {
 	status = "okay";
